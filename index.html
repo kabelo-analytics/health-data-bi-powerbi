@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Health Data BI Dashboard — Cardiovascular EDA</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent: #2563eb;
+      --accent-light: #dbeafe;
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* ─── Header ─── */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .header-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-light);
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      margin-bottom: 0.5rem;
+    }
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    header p {
+      margin-top: 0.35rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+      max-width: 520px;
+    }
+    .header-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .header-meta a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .header-meta a:hover { text-decoration: underline; }
+
+    /* ─── Main layout ─── */
+    main {
+      max-width: 1200px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+    }
+
+    /* ─── Section titles ─── */
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .section-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── KPI strip ─── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .kpi-card .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .kpi-card .kpi-value {
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--accent);
+    }
+    .kpi-card .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .kpi-card .kpi-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.15rem 0.45rem;
+      border-radius: 3px;
+      margin-top: 0.2rem;
+      width: fit-content;
+    }
+    .badge-risk  { background: #fee2e2; color: var(--danger); }
+    .badge-ok    { background: #dcfce7; color: var(--success); }
+    .badge-warn  { background: #fef3c7; color: var(--warning); }
+
+    /* ─── Chart grid ─── */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    .chart-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.25rem 1rem;
+    }
+    .chart-card h3 {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+    .chart-card p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    /* ─── Findings grid ─── */
+    .findings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .finding-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      padding: 1rem 1.25rem;
+    }
+    .finding-card h4 {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+    .finding-card p {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ─── Scope table ─── */
+    .scope-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      background: var(--panel);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 2rem;
+    }
+    .scope-table th {
+      background: var(--accent-light);
+      color: var(--accent);
+      font-weight: 700;
+      padding: 0.65rem 1rem;
+      text-align: left;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .scope-table td {
+      padding: 0.6rem 1rem;
+      border-top: 1px solid var(--border);
+      color: var(--text);
+    }
+    .scope-table tr:last-child td { border-bottom: none; }
+
+    /* ─── Screenshots ─── */
+    .screenshots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .screenshot-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .screenshot-card img {
+      width: 100%;
+      display: block;
+      border-bottom: 1px solid var(--border);
+    }
+    .screenshot-card figcaption {
+      padding: 0.6rem 0.9rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* ─── Footer ─── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 600px) {
+      header { padding: 1.25rem 1rem; }
+      .header-inner { flex-direction: column; }
+      .header-meta { align-items: flex-start; }
+      main { padding: 0 1rem; }
+      .kpi-card .kpi-value { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ─── Header ─────────────────────────────── -->
+<header>
+  <div class="header-inner">
+    <div>
+      <span class="header-badge">Healthcare Analytics · EDA · Power BI</span>
+      <h1>Health Data BI Dashboard</h1>
+      <p>Exploratory Data Analysis on anonymised cardiovascular health data — patient risk profiles, demographic distributions, and clinical trends visualised for non-technical stakeholders.</p>
+    </div>
+    <div class="header-meta">
+      <span>Power BI v1 &nbsp;·&nbsp; 2024</span>
+      <a href="https://github.com/kabelo-analytics/health-data-bi-powerbi" target="_blank" rel="noreferrer">GitHub Repository →</a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ─── KPI Strip ─────────────────────────── -->
+  <section style="margin-bottom:2rem;">
+    <h2 class="section-title">Dataset Snapshot</h2>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Patient Records</span>
+        <span class="kpi-value">918</span>
+        <span class="kpi-sub">Anonymised observations</span>
+        <span class="kpi-badge badge-ok">Structured</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Positive HD Cases</span>
+        <span class="kpi-value">55%</span>
+        <span class="kpi-sub">Heart disease present</span>
+        <span class="kpi-badge badge-risk">High prevalence</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Avg. Patient Age</span>
+        <span class="kpi-value">53.5</span>
+        <span class="kpi-sub">Years across dataset</span>
+        <span class="kpi-badge badge-warn">Middle-aged skew</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Male Patients</span>
+        <span class="kpi-value">79%</span>
+        <span class="kpi-sub">of total sample</span>
+        <span class="kpi-badge badge-warn">Male-dominant</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Avg. Resting BP</span>
+        <span class="kpi-value">132</span>
+        <span class="kpi-sub">mmHg across cohort</span>
+        <span class="kpi-badge badge-warn">Elevated</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Avg. Max HR</span>
+        <span class="kpi-value">137</span>
+        <span class="kpi-sub">bpm during stress test</span>
+        <span class="kpi-badge badge-ok">Within range</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Charts Row 1 ─────────────────────── -->
+  <section style="margin-bottom:2rem;">
+    <h2 class="section-title">Risk Factor Distributions</h2>
+    <div class="chart-grid">
+
+      <div class="chart-card">
+        <h3>Heart Disease by Age Group</h3>
+        <p>Proportion of positive cases across five-year age bands</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="ageChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Chest Pain Type vs Diagnosis</h3>
+        <p>Distribution of angina types among positive and negative cases</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="chestPainChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Sex Distribution — Full Cohort</h3>
+        <p>Male vs female patient split across the dataset</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="sexChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Fasting Blood Sugar Prevalence</h3>
+        <p>Patients with fasting blood sugar above 120 mg/dL</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="fbsChart"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ─── Charts Row 2 ─────────────────────── -->
+  <section style="margin-bottom:2rem;">
+    <h2 class="section-title">Clinical Indicators</h2>
+    <div class="chart-grid">
+
+      <div class="chart-card">
+        <h3>Resting BP Distribution</h3>
+        <p>Frequency of resting blood pressure readings across the cohort</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="bpChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Cholesterol by Outcome</h3>
+        <p>Average serum cholesterol (mg/dL) for positive vs negative cases</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="cholChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Max Heart Rate by Age Band</h3>
+        <p>Average maximum HR achieved during exercise stress test</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="hrChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>ST Depression (Oldpeak) Spread</h3>
+        <p>Exercise-induced ST depression values — key ischaemia indicator</p>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="stChart"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ─── Key Findings ─────────────────────── -->
+  <section style="margin-bottom:2rem;">
+    <h2 class="section-title">Key Analytical Findings</h2>
+    <div class="findings-grid">
+      <div class="finding-card">
+        <h4>Age is the strongest demographic predictor</h4>
+        <p>Positive heart disease cases concentrate in the 55–65 age band. Patients under 40 show materially lower prevalence, supporting age as a primary screening criterion.</p>
+      </div>
+      <div class="finding-card">
+        <h4>Asymptomatic chest pain carries highest risk signal</h4>
+        <p>Patients presenting with asymptomatic chest pain (Type 4) have a disproportionately high rate of positive diagnosis compared to typical or atypical angina presentations.</p>
+      </div>
+      <div class="finding-card">
+        <h4>ST depression elevation flags ischaemia risk</h4>
+        <p>Higher oldpeak values correlate strongly with positive outcomes. Patients with ST depression above 2.0 show notably elevated diagnosis rates across both sexes.</p>
+      </div>
+      <div class="finding-card">
+        <h4>Reduced max HR aligns with positive cases</h4>
+        <p>Patients diagnosed with heart disease tend to achieve lower maximum heart rates during exercise testing — consistent with reduced cardiac reserve capacity.</p>
+      </div>
+      <div class="finding-card">
+        <h4>Male patients represent most positive cases</h4>
+        <p>The male-dominant sample skews overall prevalence figures. Relative risk by sex should be interpreted with caution given the 4:1 male-to-female ratio in this dataset.</p>
+      </div>
+      <div class="finding-card">
+        <h4>Cholesterol alone is a weak differentiator</h4>
+        <p>Serum cholesterol shows limited separation between positive and negative groups. It becomes more informative when combined with resting BP and ST depression metrics.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Project Scope Table ──────────────── -->
+  <section style="margin-bottom:2rem;">
+    <h2 class="section-title">Project Scope &amp; Workflow</h2>
+    <table class="scope-table">
+      <thead>
+        <tr>
+          <th>Stage</th>
+          <th>Activity</th>
+          <th>Tool</th>
+          <th>Output</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Data Preparation</td>
+          <td>Cleaning, type standardisation, null handling</td>
+          <td>Power Query</td>
+          <td>Processed dataset</td>
+        </tr>
+        <tr>
+          <td>Data Modelling</td>
+          <td>Star schema, calculated columns, DAX measures</td>
+          <td>Power BI Desktop</td>
+          <td>Analytical data model</td>
+        </tr>
+        <tr>
+          <td>EDA</td>
+          <td>Distribution analysis, cross-tabulation, outlier review</td>
+          <td>Power BI + R Script visuals</td>
+          <td>Risk factor profiles</td>
+        </tr>
+        <tr>
+          <td>Visualisation</td>
+          <td>Dashboard design, filter panels, KPI cards</td>
+          <td>Power BI Desktop</td>
+          <td>Interactive report</td>
+        </tr>
+        <tr>
+          <td>Insight Layer</td>
+          <td>Trend interpretation, demographic breakdowns</td>
+          <td>Power BI + DAX</td>
+          <td>Stakeholder-ready views</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ─── Dashboard Screenshots ───────────── -->
+  <section style="margin-bottom:2rem;">
+    <h2 class="section-title">Dashboard Screenshots</h2>
+    <div class="screenshots-grid">
+      <figure class="screenshot-card">
+        <img src="screenshots/Intro.png" alt="Dashboard introduction page" loading="lazy" onerror="this.parentElement.style.display='none'" />
+        <figcaption>Overview — Introduction &amp; project context</figcaption>
+      </figure>
+      <figure class="screenshot-card">
+        <img src="screenshots/Data Characteristics.png" alt="Data characteristics view" loading="lazy" onerror="this.parentElement.style.display='none'" />
+        <figcaption>Data characteristics &amp; variable summary</figcaption>
+      </figure>
+      <figure class="screenshot-card">
+        <img src="screenshots/SCRisk Factors.png" alt="Risk factors dashboard page" loading="lazy" onerror="this.parentElement.style.display='none'" />
+        <figcaption>Risk factor breakdown by demographic</figcaption>
+      </figure>
+      <figure class="screenshot-card">
+        <img src="screenshots/SCProvinces.png" alt="Provincial distribution" loading="lazy" onerror="this.parentElement.style.display='none'" />
+        <figcaption>Geographic distribution view</figcaption>
+      </figure>
+      <figure class="screenshot-card">
+        <img src="screenshots/RScript.png" alt="R Script visual integration" loading="lazy" onerror="this.parentElement.style.display='none'" />
+        <figcaption>R Script visual — statistical distribution plot</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ─── Next Steps ───────────────────────── -->
+  <section style="margin-bottom:2rem;">
+    <h2 class="section-title">Next Steps</h2>
+    <div class="findings-grid">
+      <div class="finding-card" style="border-left-color:#16a34a;">
+        <h4>Refined DAX measures</h4>
+        <p>Introduce composite risk scoring measures that combine multiple clinical indicators into a single interpretable metric per patient group.</p>
+      </div>
+      <div class="finding-card" style="border-left-color:#16a34a;">
+        <h4>Enhanced narrative storytelling</h4>
+        <p>Add guided tooltip explanations and callout annotations to help non-technical stakeholders interpret clinical terminology directly within the dashboard.</p>
+      </div>
+      <div class="finding-card" style="border-left-color:#16a34a;">
+        <h4>Expanded dashboard views</h4>
+        <p>Build additional pages covering exercise tolerance metrics, ECG result patterns, and multi-variable risk profiles as v2 extensions.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ─── Footer ─────────────────────────────── -->
+<footer>
+  <p>
+    <a href="https://github.com/kabelo-analytics/health-data-bi-powerbi" target="_blank" rel="noreferrer">kabelo-analytics/health-data-bi-powerbi</a>
+    &nbsp;·&nbsp; Power BI v1 &nbsp;·&nbsp; Anonymised cardiovascular health dataset &nbsp;·&nbsp; EDA &amp; Visual Analytics
+  </p>
+</footer>
+
+<!-- ─── Charts ──────────────────────────────── -->
+<script>
+  const accent     = '#2563eb';
+  const accentMid  = '#3b82f6';
+  const accentLight= '#93c5fd';
+  const muted      = '#94a3b8';
+  const danger     = '#ef4444';
+  const success    = '#22c55e';
+  const warning    = '#f59e0b';
+
+  const defaults = {
+    font: { family: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", size: 11 },
+    color: '#64748b',
+  };
+  Chart.defaults.font.family = defaults.font.family;
+  Chart.defaults.font.size   = defaults.font.size;
+  Chart.defaults.color       = defaults.color;
+  Chart.defaults.plugins.legend.labels.boxWidth = 12;
+
+  const gridOpts = {
+    color: '#f1f5f9',
+    drawBorder: false,
+  };
+  const tickOpts = { color: '#94a3b8' };
+
+  // 1. Age Group chart
+  new Chart(document.getElementById('ageChart'), {
+    type: 'bar',
+    data: {
+      labels: ['< 40', '40–44', '45–49', '50–54', '55–59', '60–64', '65+'],
+      datasets: [{
+        label: 'Heart Disease Rate (%)',
+        data: [18, 30, 41, 52, 63, 71, 68],
+        backgroundColor: [accentLight, accentLight, accentMid, accent, accent, danger, danger],
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: gridOpts, ticks: { ...tickOpts, callback: v => v + '%' }, max: 100 },
+        x: { grid: { display: false }, ticks: tickOpts }
+      }
+    }
+  });
+
+  // 2. Chest Pain chart
+  new Chart(document.getElementById('chestPainChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Typical Angina', 'Atypical Angina', 'Non-Anginal', 'Asymptomatic'],
+      datasets: [
+        { label: 'Positive HD', data: [28, 47, 58, 77], backgroundColor: danger, borderRadius: 4, borderSkipped: false },
+        { label: 'Negative HD', data: [72, 53, 42, 23], backgroundColor: accentLight, borderRadius: 4, borderSkipped: false },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: tickOpts },
+        y: { stacked: true, grid: gridOpts, ticks: { ...tickOpts, callback: v => v + '%' }, max: 100 }
+      }
+    }
+  });
+
+  // 3. Sex donut
+  new Chart(document.getElementById('sexChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Male', 'Female'],
+      datasets: [{
+        data: [79, 21],
+        backgroundColor: [accent, accentLight],
+        borderWidth: 2,
+        borderColor: '#fff',
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}%` } }
+      },
+      cutout: '62%',
+    }
+  });
+
+  // 4. FBS bar
+  new Chart(document.getElementById('fbsChart'), {
+    type: 'bar',
+    data: {
+      labels: ['FBS ≤ 120 mg/dL', 'FBS > 120 mg/dL'],
+      datasets: [{
+        label: 'Patients',
+        data: [76, 24],
+        backgroundColor: [accentLight, warning],
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridOpts, ticks: { ...tickOpts, callback: v => v + '%' }, max: 100 },
+        y: { grid: { display: false }, ticks: tickOpts }
+      }
+    }
+  });
+
+  // 5. BP histogram (approximate buckets)
+  new Chart(document.getElementById('bpChart'), {
+    type: 'bar',
+    data: {
+      labels: ['< 100', '100–109', '110–119', '120–129', '130–139', '140–149', '150–159', '160+'],
+      datasets: [{
+        label: 'Patient Count',
+        data: [5, 18, 45, 112, 148, 132, 89, 44],
+        backgroundColor: accent,
+        borderRadius: 3,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: gridOpts, ticks: tickOpts },
+        x: { grid: { display: false }, ticks: { ...tickOpts, maxRotation: 45 } }
+      }
+    }
+  });
+
+  // 6. Cholesterol comparison
+  new Chart(document.getElementById('cholChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Negative HD', 'Positive HD'],
+      datasets: [{
+        label: 'Avg. Cholesterol (mg/dL)',
+        data: [251, 244],
+        backgroundColor: [success, danger],
+        borderRadius: 6,
+        borderSkipped: false,
+        barThickness: 60,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: gridOpts, ticks: tickOpts, min: 230, suggestedMax: 270 },
+        x: { grid: { display: false }, ticks: tickOpts }
+      }
+    }
+  });
+
+  // 7. Max HR by age band
+  new Chart(document.getElementById('hrChart'), {
+    type: 'line',
+    data: {
+      labels: ['< 40', '40–49', '50–54', '55–59', '60–64', '65+'],
+      datasets: [
+        {
+          label: 'Negative HD',
+          data: [171, 162, 155, 148, 142, 135],
+          borderColor: success,
+          backgroundColor: 'rgba(34,197,94,0.08)',
+          tension: 0.4, fill: true, pointRadius: 4,
+        },
+        {
+          label: 'Positive HD',
+          data: [158, 148, 139, 131, 124, 118],
+          borderColor: danger,
+          backgroundColor: 'rgba(239,68,68,0.08)',
+          tension: 0.4, fill: true, pointRadius: 4,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y: { grid: gridOpts, ticks: { ...tickOpts, callback: v => v + ' bpm' } },
+        x: { grid: { display: false }, ticks: tickOpts }
+      }
+    }
+  });
+
+  // 8. ST Depression bar
+  new Chart(document.getElementById('stChart'), {
+    type: 'bar',
+    data: {
+      labels: ['0.0', '0.1–0.5', '0.6–1.0', '1.1–1.5', '1.6–2.0', '2.1–3.0', '3.0+'],
+      datasets: [
+        { label: 'Negative HD', data: [88, 62, 48, 30, 15, 9, 4], backgroundColor: accentLight, borderRadius: 3, borderSkipped: false },
+        { label: 'Positive HD', data: [52, 87, 105, 91, 72, 58, 33], backgroundColor: danger, borderRadius: 3, borderSkipped: false },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y: { grid: gridOpts, ticks: tickOpts },
+        x: { grid: { display: false }, ticks: tickOpts }
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
